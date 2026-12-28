@@ -1,0 +1,1 @@
+require("Inverter").start(true)

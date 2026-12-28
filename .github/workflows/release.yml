@@ -1,0 +1,75 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Which part of MAJOR.MINOR.PATCH to increase
+        type: choice
+        options: [PATCH, MINOR, MAJOR]
+        default: PATCH
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    name: Build and publish
+    needs: checks
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: macos-latest
+    permissions:
+      contents: write # create the tag and the release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the version is derived from the tags
+          persist-credentials: false
+
+      - name: Determine version
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          version=$(scripts/next-version.sh "$BUMP")
+          echo "RELEASE_VERSION=$version" >> "$GITHUB_ENV"
+          echo "Releasing **v$version** ($BUMP)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Import signing certificate
+        env:
+          APPLE_CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: |
+          if [[ -z "$APPLE_CERTIFICATE_P12" ]]; then
+            echo "::error::The signing secrets are missing, see docs/development.md"
+            exit 1
+          fi
+          identity=$(scripts/import-certificate.sh)
+          echo "CODESIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
+
+      - name: Build and sign plug-in
+        run: scripts/package.sh
+
+      - name: Notarize
+        env:
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+        run: scripts/notarize.sh "dist/NegativeInverter-$RELEASE_VERSION.zip"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$RELEASE_VERSION" "dist/NegativeInverter-$RELEASE_VERSION.zip" \
+            --target "$GITHUB_SHA" \
+            --title "Negative Inverter $RELEASE_VERSION" \
+            --notes "Download the zip file below and follow the [installation steps]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY#installation)." \
+            --generate-notes

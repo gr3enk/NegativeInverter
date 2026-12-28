@@ -1,0 +1,32 @@
+# Build output
+/NegativeInverter.lrplugin/bin/
+/dist/
+
+# Python
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# macOS and editors
+.DS_Store
+.idea/
+.vscode/
+
+# Signing credentials
+*.p12
+*.p8
+*.cer
+cert/
+
+# Photos and catalogs: never commit test scans
+*.[nN][eE][fF]
+*.[cC][rR][23]
+*.[aA][rR][wW]
+*.[rR][aA][fF]
+*.[dD][nN][gG]
+*.[tT][iI][fF]
+*.[tT][iI][fF][fF]
+*.[jJ][pP][gG]
+*.lrcat*
+*.lrdata/

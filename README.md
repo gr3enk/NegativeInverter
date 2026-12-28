@@ -1,6 +1,12 @@
+<img alt="Dusklapse splash" src=".github/splash.webp" />
+<p align="center">
+  <a href="https://github.com/gr3enk/NegativeInverter/releases"><img src="https://img.shields.io/github/v/release/gr3enk/NegativeInverter?color=f3607b" alt="Release"></a>
+  <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License">
+</p>
+
 # Negative Inverter
 
-Lightroom Classic plug-in for macOS and Windows that turns camera-scanned negatives into positives. Afterwards you keep
+Lightweight and Easy-to-use Lightroom Classic plug-in for macOS and Windows that turns camera-scanned negatives into positives. Afterwards you keep
 editing in the Develop module as usual, and all sliders work in their normal direction.
 
 Lightroom's own tone curve can invert a negative too, but then many sliders run backwards. This plug-in

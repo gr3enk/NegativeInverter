@@ -3,6 +3,7 @@
 
 package.path = HOST.plugin .. "/?.lua"
 _PLUGIN = { path = HOST.plugin }
+WIN_ENV = HOST.windows or nil
 
 SDK = { target = {}, prefs = {}, sources = {} }
 
@@ -91,6 +92,7 @@ local modules = {
     },
     LrFileUtils = {
         exists = HOST.exists,
+        readFile = HOST.read,
         delete = HOST.delete,
         createAllDirectories = HOST.mkdirs,
         chooseUniqueFileName = function(path) return path end,
@@ -104,10 +106,10 @@ local modules = {
     },
     LrHttp = {},
     LrPathUtils = {
-        child = function(folder, name) return folder .. "/" .. name end,
-        leafName = function(path) return (path:match("[^/]+$")) end,
-        parent = function(path) return (path:match("^(.*)/[^/]+$")) end,
-        removeExtension = function(path) return (path:gsub("%.[^./]+$", "")) end,
+        child = function(folder, name) return folder .. HOST.separator .. name end,
+        leafName = function(path) return (path:match("[^/\\]+$")) end,
+        parent = function(path) return (path:match("^(.*)[/\\][^/\\]+$")) end,
+        removeExtension = function(path) return (path:gsub("%.[^./\\]+$", "")) end,
         getStandardFilePath = function() return HOST.temp end,
     },
     LrPrefs = { prefsForPlugin = function() return SDK.prefs end },

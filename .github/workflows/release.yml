@@ -54,6 +54,11 @@ jobs:
           identity=$(scripts/import-certificate.sh)
           echo "CODESIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
 
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-helper
+          path: NegativeInverter.lrplugin/bin
+
       - name: Build and sign plug-in
         run: scripts/package.sh
 

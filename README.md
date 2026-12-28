@@ -1,6 +1,6 @@
 # Negative Inverter
 
-Lightroom Classic plug-in (macOS) that turns camera-scanned negatives into positives. Afterwards you keep
+Lightroom Classic plug-in for macOS and Windows that turns camera-scanned negatives into positives. Afterwards you keep
 editing in the Develop module as usual, and all sliders work in their normal direction.
 
 Lightroom's own tone curve can invert a negative too, but then many sliders run backwards. This plug-in
@@ -16,11 +16,11 @@ inverts the raw data instead, removes the orange mask and saves the result as a 
 ## Usage
 
 1. Select your negatives. Ideally crop them roughly to the frame first, the crop is carried over.
-2. Choose **File › Plug-in Extras › Invert Negative**, or press ⌃⌥N once the
-   [keyboard shortcut](docs/settings.md#keyboard-shortcut) is set up.
+2. Choose **File › Plug-in Extras › Invert Negative**, or on macOS press ⌃⌥N once
+   the [keyboard shortcut](docs/settings.md#keyboard-shortcut) is set up.
 3. `<name>-positive.dng` appears next to the original and is stacked with it.
 
-Be online when you invert the first photo after a download: macOS then checks the notarization of the plug-in's
+On macOS, be online when you invert the first photo after a download: the system then checks the notarization of the plug-in's
 helper program with Apple.
 
 All options are explained in [Settings](docs/settings.md).

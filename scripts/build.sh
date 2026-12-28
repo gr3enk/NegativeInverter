@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the helper program (Apple Silicon and Intel) into the plug-in folder.
+# Builds the helper program for macOS (Apple Silicon and Intel) into the plug-in folder.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

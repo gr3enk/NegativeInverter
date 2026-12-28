@@ -22,6 +22,14 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef _WIN32
+// Windows passes arguments and opens files in a legacy code page unless the wide functions are used.
+#define WIN32_LEAN_AND_MEAN
+#define NOGDI
+#include <windows.h>
+#include <shellapi.h>
+#endif
+
 static void die(const char *msg) { fprintf(stderr, "neginvert: %s\n", msg); exit(1); }
 
 static void *xalloc(size_t n) {
@@ -29,6 +37,46 @@ static void *xalloc(size_t n) {
     if (!p) die("Not enough memory");
     return p;
 }
+
+// ---------------------------------------------------------------- platform
+
+#ifdef _WIN32
+static wchar_t *widen(const char *s) {
+    int n = MultiByteToWideChar(CP_UTF8, 0, s, -1, NULL, 0);
+    wchar_t *w = xalloc((size_t)n * sizeof *w);
+    MultiByteToWideChar(CP_UTF8, 0, s, -1, w, n);
+    return w;
+}
+static FILE *open_file(const char *path, const char *mode) {
+    wchar_t *p = widen(path), *m = widen(mode);
+    FILE *f = _wfopen(p, m);
+    free(p);
+    free(m);
+    return f;
+}
+static void remove_file(const char *path) {
+    wchar_t *p = widen(path);
+    _wremove(p);
+    free(p);
+}
+static char **utf8_args(char **argv) {
+    int n;
+    wchar_t **wide = CommandLineToArgvW(GetCommandLineW(), &n);
+    if (!wide) return argv;
+    char **args = xalloc((size_t)(n + 1) * sizeof *args);
+    for (int i = 0; i < n; i++) {
+        int len = WideCharToMultiByte(CP_UTF8, 0, wide[i], -1, NULL, 0, NULL, NULL);
+        args[i] = xalloc((size_t)len);
+        WideCharToMultiByte(CP_UTF8, 0, wide[i], -1, args[i], len, NULL, NULL);
+    }
+    LocalFree(wide);
+    return args;
+}
+#else
+static FILE *open_file(const char *path, const char *mode) { return fopen(path, mode); }
+static void remove_file(const char *path) { remove(path); }
+static char **utf8_args(char **argv) { return argv; }
+#endif
 
 // ---------------------------------------------------------------- TIFF
 
@@ -409,7 +457,7 @@ static void invert_pixels(Ifd *d, const Raw *r, const Color *k, double scale) {
 // ---------------------------------------------------------------- main
 
 static void load(const char *path) {
-    FILE *f = fopen(path, "rb");
+    FILE *f = open_file(path, "rb");
     if (!f) die("Cannot open the input file");
     fseek(f, 0, SEEK_END);
     long n = ftell(f);
@@ -424,6 +472,7 @@ static void load(const char *path) {
 }
 
 int main(int argc, char **argv) {
+    argv = utf8_args(argv);
     int invert = argc > 1 && !strcmp(argv[1], "invert");
     if (argc < 3 + invert || (!invert && strcmp(argv[1], "analyze"))) {
         fprintf(stderr, "Usage: neginvert analyze IN.dng | invert IN.dng OUT.dng "
@@ -540,9 +589,9 @@ int main(int argc, char **argv) {
     uint32_t at = ifd_store(&root);
     wr32(F + 4, at);
 
-    FILE *f = fopen(argv[3], "wb");
+    FILE *f = open_file(argv[3], "wb");
     if (!f) die("Cannot create the output file");
-    if (fwrite(F, 1, FN, f) != FN || fclose(f)) { remove(argv[3]); die("Write error (disk full?)"); }
+    if (fwrite(F, 1, FN, f) != FN || fclose(f)) { remove_file(argv[3]); die("Write error (disk full?)"); }
     fprintf(stderr, "ev=%.2f scale=%.5f base=%.3f,%.3f,%.3f gamma=%.2f,%.2f,%.2f wb=%.2f,%.2f,%.2f\n", ev, scale,
             k.base[0], k.base[1], k.base[2], k.gamma[0], k.gamma[1], k.gamma[2], k.wb[0], k.wb[1], k.wb[2]);
     return 0;

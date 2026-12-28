@@ -10,11 +10,23 @@ trap 'rm -f "$key"' EXIT
 printf '%s\n' "$APPLE_API_KEY" > "$key"
 credentials=(--key "$key" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER_ID")
 
-result=$(xcrun notarytool submit "$1" "${credentials[@]}" --wait --timeout 30m --output-format json)
-echo "$result"
-status=$(plutil -extract status raw -o - - <<< "$result")
-if [[ "$status" != "Accepted" ]]; then
-    xcrun notarytool log "$(plutil -extract id raw -o - - <<< "$result")" "${credentials[@]}" >&2 || true
-    echo "Notarization failed: $status" >&2
-    exit 1
-fi
+field() { plutil -extract "$1" raw -o - -; }
+
+id=$(xcrun notarytool submit "$1" "${credentials[@]}" --output-format json | field id)
+echo "Submitted to Apple as $id, waiting for the result"
+xcrun notarytool wait "$id" "${credentials[@]}" --timeout 20m || true # the status below decides
+
+status=$(xcrun notarytool info "$id" "${credentials[@]}" --output-format json | field status)
+case "$status" in
+    Accepted) echo "Notarization accepted" ;;
+    "In Progress")
+        echo "::error::Apple is still processing submission $id. Nothing was published. The first" \
+            "submissions of an account can take hours or days, so run the workflow again later." >&2
+        exit 1
+        ;;
+    *)
+        echo "::error::Notarization failed: $status" >&2
+        xcrun notarytool log "$id" "${credentials[@]}" >&2 || true
+        exit 1
+        ;;
+esac

@@ -1,7 +1,7 @@
 """Runs the plug-in's Lua code against a fake Lightroom SDK, with the real helper program.
 
 By default the Adobe DNG Converter is faked as well. To use the real one with real scans, set
-NEGINVERT_RAW_FILES to one or more raw files, separated by colons."""
+NEGINVERT_RAW_FILES to one or more raw files, separated by colons (Windows: semicolons)."""
 
 import os
 import shlex
@@ -15,9 +15,14 @@ import pytest
 from conftest import ROOT
 from lupa import lua51
 
-CONVERTER = "/Applications/Adobe DNG Converter.app/Contents/MacOS/Adobe DNG Converter"
+WINDOWS = sys.platform == "win32"
+CONVERTER = (
+    r"C:\Program Files\Adobe\Adobe DNG Converter\Adobe DNG Converter.exe"
+    if WINDOWS
+    else "/Applications/Adobe DNG Converter.app/Contents/MacOS/Adobe DNG Converter"
+)
 FAKE_CONVERTER = [sys.executable, str(Path(__file__).with_name("fake_dng_converter.py"))]
-RAW_FILES = [p for p in os.environ.get("NEGINVERT_RAW_FILES", "").split(":") if p]
+RAW_FILES = [p for p in os.environ.get("NEGINVERT_RAW_FILES", "").split(os.pathsep) if p]
 
 
 class Lightroom:
@@ -27,7 +32,7 @@ class Lightroom:
         (self.plugin / "bin").mkdir()
         shutil.copy(helper, self.plugin / "bin")
         self.temp = tmp_path / "temp dir"
-        self.folder = tmp_path / "Anna's Negätive 1"  # quoting must survive this
+        self.folder = tmp_path / "Anna's Negätive & Dias 100%"  # quoting must survive this
         self.folder.mkdir()
         self.converter_installed = True
 
@@ -37,6 +42,11 @@ class Lightroom:
             return os.path.exists(path)
 
         def execute(command):
+            if WINDOWS:
+                if not real_converter:
+                    fake = subprocess.list2cmdline(f"{arg}" for arg in FAKE_CONVERTER)
+                    command = command.replace(f'"{CONVERTER}"', fake)
+                return subprocess.run(f"cmd.exe /c {command}").returncode  # like Lightroom does
             if not real_converter:
                 command = command.replace(shlex.quote(CONVERTER), shlex.join(FAKE_CONVERTER))
             return subprocess.run(command, shell=True).returncode
@@ -54,9 +64,12 @@ class Lightroom:
             exists=exists,
             execute=execute,
             delete=delete,
+            read=lambda path: Path(path).read_text(encoding="utf-8"),
+            separator=os.sep,
+            windows=WINDOWS,
             mkdirs=lambda path: os.makedirs(path, exist_ok=True),
         )
-        self.lua.execute(Path(__file__).with_name("lightroom_sdk.lua").read_text())
+        self.lua.execute(Path(__file__).with_name("lightroom_sdk.lua").read_text(encoding="utf-8"))
         self.sdk = self.lua.globals().SDK
 
     def table(self, **values):
@@ -157,6 +170,12 @@ def test_damaged_file_does_not_stop_the_batch(lightroom):
     added, (message,) = lightroom.run("InvertDirect.lua", photos)
     assert len(added) == 1
     assert message.startswith("1 inverted, 1 with problems") and "damaged.NEF" in message
+
+
+def test_reports_the_reason_given_by_the_helper(lightroom):
+    tiny = Path(dng.write(lightroom.folder / "tiny.NEF", dng.negative(dng.gray_scene(20, 20))))
+    _, (message,) = lightroom.run("InvertDirect.lua", [lightroom.photo(tiny)])
+    assert message.endswith("tiny.NEF: Inversion failed: Analysis area is too small")
 
 
 def test_adds_photo_without_stack_if_stacking_fails(lightroom):

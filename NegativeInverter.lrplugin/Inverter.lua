@@ -15,9 +15,10 @@ local LrProgressScope = import "LrProgressScope"
 local LrTasks = import "LrTasks"
 local LrView = import "LrView"
 
-local CONVERTER = "/Applications/Adobe DNG Converter.app/Contents/MacOS/Adobe DNG Converter"
+local CONVERTER = WIN_ENV and "C:\\Program Files\\Adobe\\Adobe DNG Converter\\Adobe DNG Converter.exe"
+    or "/Applications/Adobe DNG Converter.app/Contents/MacOS/Adobe DNG Converter"
 local CONVERTER_URL = "https://helpx.adobe.com/camera-raw/using/adobe-dng-converter.html"
-local HELPER = LrPathUtils.child(LrPathUtils.child(_PLUGIN.path, "bin"), "neginvert")
+local HELPER = LrPathUtils.child(LrPathUtils.child(_PLUGIN.path, "bin"), WIN_ENV and "neginvert.exe" or "neginvert")
 local SUFFIX = "-positive"
 local WRITE_OPTIONS = { timeout = 60 }
 
@@ -43,15 +44,15 @@ end
 -- External programs
 
 local function quote(s)
+    if WIN_ENV then
+        -- File names cannot contain quotes. A trailing backslash would escape the closing quote.
+        return '"' .. string.gsub(s, "(\\+)$", "%1%1") .. '"'
+    end
     return "'" .. string.gsub(s, "'", "'\\''") .. "'"
 end
 
 local function readFile(path)
-    local f = io.open(path, "r")
-    if not f then return "" end
-    local text = f:read("*a") or ""
-    f:close()
-    return text
+    return LrFileUtils.exists(path) and LrFileUtils.readFile(path) or ""
 end
 
 -- Runs a program. Returns its stdout or raises its error message.
@@ -61,10 +62,17 @@ local function run(tmp, what, args)
     for _, arg in ipairs(args) do
         parts[#parts + 1] = quote(tostring(arg))
     end
-    local status = LrTasks.execute(table.concat(parts, " ") .. " > " .. quote(out) .. " 2> " .. quote(err))
+    local command = table.concat(parts, " ") .. " > " .. quote(out) .. " 2> " .. quote(err)
+    if WIN_ENV then
+        -- cmd.exe may not wait for programs with a window, such as the converter.
+        if args[1] == CONVERTER then command = 'start "" /wait ' .. command end
+        -- cmd.exe removes the first and the last quote, hence the additional pair.
+        command = '"' .. command .. '"'
+    end
+    local status = LrTasks.execute(command)
     if status ~= 0 then
         local lines = readFile(err)
-        error({ message = what .. " failed: " .. (string.match(lines, "neginvert: ([^\n]+)") or ("status " .. tostring(status))) })
+        error({ message = what .. " failed: " .. (string.match(lines, "neginvert: ([^\r\n]+)") or ("status " .. tostring(status))) })
     end
     return readFile(out)
 end
@@ -357,10 +365,6 @@ local function askOptions(context, count)
 end
 
 local function ready()
-    if WIN_ENV then
-        LrDialogs.message("Negative Inverter", "This plug-in currently runs on macOS only.", "critical")
-        return false
-    end
     if not LrFileUtils.exists(CONVERTER) then
         if LrDialogs.confirm("Adobe DNG Converter is missing",
             "This plug-in uses the free Adobe DNG Converter to read raw files. "
@@ -370,7 +374,8 @@ local function ready()
         return false
     end
     if not LrFileUtils.exists(HELPER) then
-        LrDialogs.message("Negative Inverter", "The helper program is missing. Please run ./build.sh in the project folder.", "critical")
+        LrDialogs.message("Negative Inverter", "The helper program is missing. "
+            .. "Please download the plug-in again, or build it with scripts/build.sh.", "critical")
         return false
     end
     return true

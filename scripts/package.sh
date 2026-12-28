@@ -22,6 +22,9 @@ fi
 stamp="VERSION = { major = ${BASH_REMATCH[1]}, minor = ${BASH_REMATCH[2]}, revision = ${BASH_REMATCH[3]}, display = \"$display\" },"
 
 scripts/build.sh
+if command -v x86_64-w64-mingw32-gcc > /dev/null; then
+    scripts/build-windows.sh
+fi
 
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
@@ -29,6 +32,14 @@ plugin=$stage/NegativeInverter.lrplugin
 mkdir -p "$plugin/bin" dist
 cp NegativeInverter.lrplugin/*.lua "$plugin/"
 cp NegativeInverter.lrplugin/bin/neginvert "$plugin/bin/"
+if [[ -f NegativeInverter.lrplugin/bin/neginvert.exe ]]; then
+    cp NegativeInverter.lrplugin/bin/neginvert.exe "$plugin/bin/"
+elif [[ "$display" == "$version" ]]; then
+    echo "The Windows helper program is missing, a release must contain it" >&2
+    exit 1
+else
+    echo "Note: this package has no Windows support, MinGW-w64 is not installed"
+fi
 cp LICENSE "$plugin/LICENSE.txt"
 sed -E -e '/^ *-- Placeholder for local use\./d' -e "s/^( *)VERSION = .*/\1$stamp/" \
     NegativeInverter.lrplugin/Info.lua > "$plugin/Info.lua"

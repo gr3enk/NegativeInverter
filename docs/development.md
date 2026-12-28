@@ -12,10 +12,12 @@ the result again.
 
 ## Setup
 
-You need macOS with the Xcode Command Line Tools and Python 3.12.
+You need macOS with the Xcode Command Line Tools and Python 3.12. The Windows program is cross-compiled.
 
 ```sh
 scripts/build.sh                      # helper program, required before using the plug-in from this folder
+brew install mingw-w64                # optional, for the Windows program
+scripts/build-windows.sh
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
 ```
@@ -32,6 +34,9 @@ scripts/lint.sh
 
 `lint.sh` skips the Lua check if `luacheck` is not installed (`luarocks install luacheck`). On GitHub it always runs.
 
+On GitHub, the unit tests run on macOS and Windows. The Windows run uses the same `neginvert.exe` that a release
+contains.
+
 Lightroom and the DNG Converter are not available on GitHub, so the tests fake both. To also run them with the real
 converter and real scans:
 
@@ -39,7 +44,7 @@ converter and real scans:
 NEGINVERT_RAW_FILES="/path/a.NEF:/path/b.NEF" pytest
 ```
 
-Test in Lightroom itself before a release, the dialog in particular.
+Test in Lightroom itself before a release, the dialog in particular, ideally on both systems.
 
 ## Versions
 
@@ -96,5 +101,15 @@ gh secret set APPLE_API_KEY_ID
 gh secret set APPLE_API_ISSUER_ID
 ```
 
-Never commit these files. Local `-DEV` builds are not signed and do not need to be, because macOS only checks
-downloaded files.
+**Waiting times.** Apple usually answers within minutes, but the first submissions of an account can take hours or
+days. The workflow gives up after 20 minutes without publishing anything. Check the submissions from your Mac, and run
+the workflow again once Apple has accepted one:
+
+```sh
+xcrun notarytool history --key AuthKey_XXXXXXXXXX.p8 --key-id KEY_ID --issuer ISSUER_ID
+```
+
+Never commit these files.
+
+Local `-DEV` builds are not signed and do not need to be, because macOS only checks downloaded files. The Windows
+program is not signed either, that would need a separate certificate.

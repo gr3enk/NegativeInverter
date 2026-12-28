@@ -28,9 +28,30 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y lua-check
       - run: scripts/lint.sh
 
+  build-windows:
+    name: Build Windows helper
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y gcc-mingw-w64-x86-64
+      - run: scripts/build-windows.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-helper # tested below and used by the release workflow
+          path: NegativeInverter.lrplugin/bin/neginvert.exe
+          if-no-files-found: error
+          retention-days: 7
+
   test:
-    name: Unit tests
-    runs-on: macos-latest
+    name: Unit tests (${{ matrix.os }})
+    needs: build-windows
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -40,5 +61,10 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: requirements-dev.txt
+      - uses: actions/download-artifact@v8
+        if: runner.os == 'Windows'
+        with:
+          name: windows-helper
+          path: NegativeInverter.lrplugin/bin
       - run: pip install -r requirements-dev.txt
       - run: pytest -ra

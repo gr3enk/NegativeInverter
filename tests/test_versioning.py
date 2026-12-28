@@ -7,12 +7,17 @@ import zipfile
 import pytest
 from conftest import ROOT
 
+pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="releases are built on macOS")
+
 
 @pytest.fixture
 def repo(tmp_path):
     """A copy of the project as a fresh git repository without tags."""
     for name in ("scripts", "helper", "NegativeInverter.lrplugin"):
-        shutil.copytree(ROOT / name, tmp_path / name, ignore=shutil.ignore_patterns("bin"))
+        shutil.copytree(ROOT / name, tmp_path / name, ignore=shutil.ignore_patterns("neginvert"))
+    windows_helper = tmp_path / "NegativeInverter.lrplugin" / "bin" / "neginvert.exe"
+    windows_helper.parent.mkdir(exist_ok=True)
+    windows_helper.write_bytes(b"built by another job")
     shutil.copy(ROOT / "LICENSE", tmp_path)
     git(tmp_path, "init", "-q")
     git(
@@ -73,6 +78,7 @@ def test_package(repo, env, version):
         info = package.read("NegativeInverter.lrplugin/Info.lua").decode()
         helper = package.getinfo("NegativeInverter.lrplugin/bin/neginvert")
         assert "NegativeInverter.lrplugin/LICENSE.txt" in package.namelist()
+        assert "NegativeInverter.lrplugin/bin/neginvert.exe" in package.namelist()
     major, minor, patch = version.removesuffix("-DEV").split(".")
     expected = f'major = {major}, minor = {minor}, revision = {patch}, display = "{version}"'
     assert expected in info
@@ -82,3 +88,12 @@ def test_package(repo, env, version):
 def test_package_rejects_invalid_version(repo):
     result = script(repo, "package.sh", GITHUB_ACTIONS="true", RELEASE_VERSION="1.5")
     assert result.returncode == 1 and "Invalid version" in result.stderr
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="the helper program is built for macOS")
+@pytest.mark.skipif(shutil.which("x86_64-w64-mingw32-gcc") is not None, reason="builds the missing program")
+def test_release_requires_windows_helper(repo):
+    (repo / "NegativeInverter.lrplugin" / "bin" / "neginvert.exe").unlink()
+    result = script(repo, "package.sh", GITHUB_ACTIONS="true", RELEASE_VERSION="1.5.0")
+    assert result.returncode == 1 and "Windows helper program is missing" in result.stderr
+    assert script(repo, "package.sh").returncode == 0

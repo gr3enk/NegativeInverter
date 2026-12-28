@@ -57,7 +57,7 @@ Files are never overwritten. Inverting a photo again creates `<name>-positive-2.
 
 ## Keyboard shortcut
 
-Lightroom plug-ins cannot register shortcuts themselves, so macOS assigns it to the menu command. Quit
+Lightroom plug-ins cannot register shortcuts themselves. On **macOS**, the system can assign one to the menu command. Quit
 Lightroom, run this once in Terminal, then start Lightroom again:
 
 ```sh
@@ -67,12 +67,14 @@ defaults write com.adobe.LightroomClassicCC7 NSUserKeyEquivalents -dict-add "   
 The three leading spaces are required because Lightroom indents plug-in commands. `^` is Control, `~` Option,
 `@` Command and `$` Shift.
 
+**Windows** has no such feature. You need a tool such as AutoHotkey there, or use the menu.
+
 ## Troubleshooting
 
 | Message | Solution |
 | --- | --- |
-| Adobe DNG Converter is missing | Install it into the Applications folder. |
-| The helper program is missing | You use the source code: run `scripts/build.sh`. |
-| Analysis or Inversion failed: status … | macOS probably blocks the helper program. Go online and try again, so that macOS can check its notarization. |
+| Adobe DNG Converter is missing | Install it into the default folder (macOS: Applications, Windows: `C:\Program Files\Adobe`). |
+| The helper program is missing | Download the plug-in again. If you use the source code, run `scripts/build.sh` (macOS) or `scripts/build-windows.sh`. On Windows, antivirus software may have removed `bin\neginvert.exe`. |
+| Analysis or Inversion failed: status … | The system probably blocks the helper program. macOS: go online and try again, so that its notarization can be checked. Windows: allow `bin\neginvert.exe` in your antivirus software. |
 | Did not create a file | The raw file is damaged, or your DNG Converter is too old for the camera. |
 | Analysis area is too small | The crop is tiny. Enlarge it. |

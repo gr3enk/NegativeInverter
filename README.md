@@ -12,6 +12,8 @@ editing in the Develop module as usual, and all sliders work in their normal dir
 Lightroom's own tone curve can invert a negative too, but then many sliders run backwards. This plug-in
 inverts the raw data instead, removes the orange mask and saves the result as a new DNG next to the original.
 
+<img src=".github/preview.webp" alt="Preview">
+
 ## Installation
 
 1. Install the free [Adobe DNG Converter](https://helpx.adobe.com/camera-raw/using/adobe-dng-converter.html).
@@ -30,6 +32,8 @@ On macOS, be online when you invert the first photo after a download: the system
 helper program with Apple.
 
 All options are explained in [Settings](docs/settings.md).
+
+A more detailed Getting Started Guide can be found [here](docs/usage.md).
 
 ## Limitations
 
